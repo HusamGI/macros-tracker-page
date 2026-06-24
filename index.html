@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MacroTrack</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+  * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
+  :root {
+    --navy: #0F172A; --card: #1E293B; --card2: #263245; --border: #334155;
+    --text: #E2E8F0; --muted: #94A3B8;
+    --emerald: #10B981; --emerald-dim: #064E3B;
+    --amber: #F59E0B; --amber-dim: #78350F;
+    --sky: #38BDF8; --sky-dim: #0C4A6E;
+    --rose: #FB7185; --rose-dim: #881337;
+  }
+  body { background: var(--navy); color: var(--text); min-height: 100vh; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--card); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .nav-item { transition: all 0.2s; cursor: pointer; }
+  .nav-item:hover { background: var(--card2); }
+  .nav-item.active { background: var(--emerald-dim); border-left: 3px solid var(--emerald); }
+  .nav-item.active svg, .nav-item.active span { color: var(--emerald) !important; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .card2 { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; }
+
+  .ring-wrap { position: relative; width: 120px; height: 120px; flex-shrink: 0; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--border); stroke-width: 9; }
+  .ring-fill { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+  .inp { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 8px 12px; width: 100%; font-size: 14px; outline: none; transition: border-color 0.2s; }
+  .inp:focus { border-color: var(--emerald); }
+  .inp::placeholder { color: var(--muted); }
+  input[type="date"] { color-scheme: dark; }
+
+  .btn-primary { background: var(--emerald); color: #fff; border: none; border-radius: 8px; padding: 8px 18px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+  .btn-ghost:hover { border-color: var(--text); color: var(--text); }
+  .btn-danger { background: transparent; color: var(--rose); border: 1px solid var(--rose-dim); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .btn-danger:hover { background: var(--rose-dim); }
+  .btn-sm { background: var(--emerald-dim); color: var(--emerald); border: 1px solid var(--emerald); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .btn-sm:hover { background: var(--emerald); color: #fff; }
+
+  .macro-cal { color: var(--emerald); } .macro-pro { color: var(--sky); } .macro-carb { color: var(--amber); } .macro-fat { color: var(--rose); }
+  .macro-badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-cal { background: var(--emerald-dim); color: var(--emerald); }
+  .badge-pro { background: var(--sky-dim); color: var(--sky); }
+  .badge-carb { background: var(--amber-dim); color: var(--amber); }
+  .badge-fat { background: var(--rose-dim); color: var(--rose); }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 90%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+
+  .search-wrap { position: relative; }
+
+  /* Portal dropdown — fixed to body, never clipped by modal overflow */
+  #dropdown-portal {
+    position: fixed;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    z-index: 9999;
+    max-height: 220px;
+    overflow-y: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    display: none;
+    min-width: 200px;
+  }
+  #dropdown-portal.open { display: block; }
+  .search-item { padding: 10px 14px; cursor: pointer; border-bottom: 1px solid var(--border); transition: background 0.15s; font-size: 13px; }
+  .search-item:last-child { border-bottom: none; }
+  .search-item:hover { background: var(--card2); }
+  .search-item.no-result { color: var(--muted); cursor: default; }
+  .search-item.no-result:hover { background: transparent; }
+
+  .ing-chip { display: flex; align-items: center; gap: 6px; background: var(--card2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px 4px 10px; font-size: 12px; }
+
+  /* Category section headers in food log */
+  .log-category-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0 6px;
+    margin-top: 4px;
+  }
+  .log-category-header:first-child { margin-top: 0; }
+  .log-category-label {
+    font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; white-space: nowrap;
+  }
+  .log-category-line {
+    flex: 1; height: 1px; background: var(--border);
+  }
+  /* Category selector pills in the modal */
+  .cat-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cat-pill {
+    padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    border: 1.5px solid var(--border); background: var(--card2);
+    color: var(--muted); cursor: pointer; transition: all 0.18s;
+  }
+  .cat-pill:hover { border-color: var(--emerald); color: var(--text); }
+  .cat-pill.selected { border-color: var(--emerald); background: var(--emerald-dim); color: var(--emerald); }
+
+  /* Remove divider from the last item in each category group */
+  .log-category-group .log-item:last-child { border-bottom: none !important; }
+
+  /* Food log item — desktop: [left: badge+name on row1, macros on row2] [right: Remove btn] */
+  .log-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .log-item-meta  { flex: 1; min-width: 0; }
+  .log-item-trash { flex-shrink: 0; align-self: center; }
+  /* Desktop: badge + name in one flex row, then macros below */
+  .log-item-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;  /* gap between header row and macros */
+  }
+  .log-item-badge { display: contents; } /* inline inside header on desktop */
+  .log-item-name  { display: contents; } /* inline inside header on desktop */
+  .log-item-macros {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 0;
+  }
+
+  /* Desktop: show text label, hide icon */
+  .remove-log-btn .btn-icon  { display: none; }
+  .remove-log-btn .btn-label { display: inline; }
+
+  /* Food log item — mobile overrides */
+  @media (max-width: 640px) {
+    /* Grid: meta (contains name+macros) on left, trash icon on right, top-aligned */
+    .log-item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      column-gap: 8px;
+      align-items: start;
+    }
+    .log-item-meta  { min-width: 0; }
+    .log-item-trash { align-self: start; padding-top: 2px; }
+
+    /* Macros inside meta: 2×2 grid */
+    .log-item-macros {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 10px;
+      margin-top: 5px;
+    }
+
+    /* Mobile: header becomes vertical — badge on top, name below with tight gap */
+    .log-item-header { display: block; margin-bottom: 8px; }
+    .log-item-badge  { display: block; margin-bottom: 2px; }
+    .log-item-name   { display: block; }
+
+    /* Close (✕): icon only, borderless, with top margin */
+    .remove-log-btn {
+      background: transparent !important;
+      border: none !important;
+      padding: 0 !important;
+      font-size: 15px !important;
+      font-weight: 700 !important;
+      color: var(--rose) !important;
+      line-height: 1;
+      margin-top: 12px;
+    }
+    .remove-log-btn .btn-label { display: none; }
+    .remove-log-btn .btn-icon  { display: inline; }
+
+    /* Hide unit words on mobile — icon + number is enough */
+    .log-item-macros .macro-unit { display: none; }
+  }
+
+  .tab-btn { padding: 7px 0; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--muted); background: transparent; border: none; transition: all 0.2s; flex: 1; }
+  .tab-btn.active { background: var(--emerald); color: #fff; }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  .date-nav-btn { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); cursor: pointer; padding: 6px 10px; font-size: 14px; transition: all 0.2s; }
+  .date-nav-btn:hover { border-color: var(--emerald); color: var(--emerald); }
+
+  /* Dashboard header — 3-column grid so the centre never shifts */
+  .dash-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas: "left center right";
+    align-items: center;
+    gap: 12px;
+  }
+  .dash-header-left  { grid-area: left; }
+  .dash-header-center {
+    grid-area: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .dash-header-right {
+    grid-area: right;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .date-input-row {
+    display: flex;
+    align-items: center;
+    width: 160px; /* matches desktop input width */
+  }
+  /* Controls row: same width as input row, 3 buttons fill it */
+  .date-controls-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 160px; /* same as date-input-row */
+  }
+  /* Arrow buttons: fixed small size */
+  .date-nav-btn.arrow-btn {
+    flex: 0 0 auto;
+    width: 34px;
+    text-align: center;
+    padding: 6px 0;
+  }
+  /* Today button: takes remaining space */
+  .date-nav-btn.today-btn {
+    flex: 1;
+    text-align: center;
+  }
+
+  /* Mobile: 3 stacked rows — title | log-food | date-selector */
+  @media (max-width: 640px) {
+    .dash-header {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 16px; /* larger gap between the 3 main rows */
+    }
+    .dash-header-left {
+      /* Row 1: title + subtitle, left-aligned */
+    }
+    .dash-header-right {
+      /* Row 2: Log Food button, full width */
+      justify-content: stretch;
+    }
+    .dash-header-right .btn-primary {
+      width: 100%;
+      justify-content: center;
+    }
+    .dash-header-center {
+      /* Row 3: date selector, full width, smaller inner gap */
+      width: 100%;
+      gap: 6px; /* tight inner gap between the 2 date rows */
+    }
+    .date-input-row {
+      width: 100%;
+    }
+    .date-input-row .inp {
+      width: 100% !important;
+    }
+    .date-controls-row {
+      width: 100%; /* stretch to match input */
+    }
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.22s ease; }
+
+  /* ── Top navbar ── */
+  #topnav {
+    position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 50;
+    background: #111827;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 16px;
+  }
+  #menu-toggle {
+    background: none; border: none; cursor: pointer;
+    color: var(--text); padding: 4px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  #menu-toggle:hover { background: var(--card2); }
+  #topnav-logo {
+    display: flex; align-items: center; gap: 8px;
+  }
+  #topnav-logo .logo-icon {
+    width: 28px; height: 28px; background: var(--emerald);
+    border-radius: 7px; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  #topnav-logo span { font-size: 15px; font-weight: 700; color: #fff; }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    position: fixed; top: 52px; left: 0; bottom: 0;
+    width: 220px; z-index: 40;
+    background: #111827;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    transform: translateX(0);
+    transition: transform 0.28s cubic-bezier(0.4,0,0.2,1);
+  }
+  #sidebar.collapsed { transform: translateX(-220px); }
+
+  /* Overlay for mobile when sidebar is open */
+  #sidebar-overlay {
+    display: none;
+    position: fixed; inset: 0; top: 52px;
+    background: rgba(0,0,0,0.5);
+    z-index: 39;
+  }
+  #sidebar-overlay.visible { display: block; }
+
+  /* ── Main content shifts when sidebar is open ── */
+  #main-wrap {
+    display: flex; min-height: 100vh;
+    padding-top: 52px; /* clear the top navbar */
+  }
+  #sidebar-spacer {
+    width: 220px; flex-shrink: 0;
+    transition: width 0.28s cubic-bezier(0.4,0,0.2,1);
+  }
+  #sidebar-spacer.collapsed { width: 0; }
+
+  @media (max-width: 640px) {
+    /* On mobile sidebar overlays content rather than pushing it */
+    #sidebar-spacer, #sidebar-spacer.collapsed { width: 0 !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Top navbar ── -->
+<nav id="topnav">
+  <button type="button" id="menu-toggle" aria-label="Toggle menu">
+    <svg id="icon-menu" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <line x1="3" y1="6"  x2="21" y2="6"/>
+      <line x1="3" y1="12" x2="21" y2="12"/>
+      <line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </button>
+  <div id="topnav-logo">
+    <div class="logo-icon">
+      <svg width="15" height="15" fill="none" stroke="#fff" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 3h18v4H3z"/><path d="M3 7v14h18V7"/><path d="M9 12h6M12 9v6"/></svg>
+    </div>
+    <span>MacroTrack</span>
+  </div>
+</nav>
+
+<!-- Sidebar overlay (mobile) -->
+<div id="sidebar-overlay"></div>
+
+<!-- ── Sidebar ── -->
+<nav id="sidebar">
+  <div class="flex-1 py-3">
+    <div class="nav-item active flex items-center gap-3 px-4 py-3" data-section="dashboard">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-muted"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="text-sm font-medium text-muted">Dashboard</span>
+    </div>
+    <div class="nav-item flex items-center gap-3 px-4 py-3" data-section="ingredients">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-muted"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2z"/><path d="M12 6v6l4 2"/></svg>
+      <span class="text-sm font-medium text-muted">Ingredients</span>
+    </div>
+    <div class="nav-item flex items-center gap-3 px-4 py-3" data-section="meals">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-muted"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+      <span class="text-sm font-medium text-muted">Meals</span>
+    </div>
+    <div class="nav-item flex items-center gap-3 px-4 py-3" data-section="targets">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="text-muted"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+      <span class="text-sm font-medium text-muted">Daily Target</span>
+    </div>
+  </div>
+  <div class="px-4 py-4" style="border-top:1px solid var(--border);">
+    <p class="text-xs" style="color:var(--muted);" id="sidebar-date"></p>
+  </div>
+</nav>
+
+<!-- ── Main wrap (sidebar spacer + content) ── -->
+<div id="main-wrap">
+  <div id="sidebar-spacer"></div>
+  <main class="flex-1 overflow-auto" style="min-width:0;">
+
+    <!-- DASHBOARD -->
+    <section id="section-dashboard" class="section active fade-in p-6">
+      <!-- Dashboard header: 3-col grid on desktop, stacked on mobile -->
+      <div class="dash-header mb-6">
+        <!-- Left: title -->
+        <div class="dash-header-left">
+          <h1 class="text-xl font-bold text-white">Daily Overview</h1>
+          <p class="text-sm mt-0.5" style="color:var(--muted);" id="dash-date-label"></p>
+        </div>
+        <!-- Centre: date nav (always centred, never shifts) -->
+        <div class="dash-header-center">
+          <!-- Row 1: date input -->
+          <div class="date-input-row">
+            <input type="date" class="inp" id="date-picker" style="width:160px; cursor:pointer; text-align:center;">
+          </div>
+          <!-- Row 2: arrows + today, same total width as date input -->
+          <div class="date-controls-row">
+            <button type="button" class="date-nav-btn arrow-btn" id="btn-prev-day">&#8592;</button>
+            <button type="button" class="date-nav-btn arrow-btn" id="btn-next-day">&#8594;</button>
+            <button type="button" class="date-nav-btn today-btn" id="btn-today" style="color:var(--emerald); border-color:var(--emerald);">Today</button>
+          </div>
+        </div>
+        <!-- Right: log food button -->
+        <div class="dash-header-right">
+          <button type="button" class="btn-primary flex items-center gap-2" id="btn-add-log">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Log Food
+          </button>
+        </div>
+      </div>
+
+      <!-- Macro rings -->
+      <div class="card p-6 mb-5">
+        <div class="flex flex-wrap gap-6 items-start justify-around" id="macro-rings"></div>
+      </div>
+
+      <!-- Food log -->
+      <div class="card p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-sm" style="color:var(--muted); text-transform:uppercase; letter-spacing:.06em;">Food Log</h2>
+          <span class="text-xs" style="color:var(--muted);" id="log-count"></span>
+        </div>
+        <div id="log-list"></div>
+      </div>
+    </section>
+
+    <!-- INGREDIENTS -->
+    <section id="section-ingredients" class="section fade-in p-6">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-xl font-bold text-white">Ingredients</h1>
+          <p class="text-sm mt-0.5" style="color:var(--muted);">Your pantry — everything you have on hand</p>
+        </div>
+        <button type="button" class="btn-primary flex items-center gap-2" id="btn-add-ingredient">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Ingredient
+        </button>
+      </div>
+      <div class="search-wrap mb-4">
+        <input class="inp" style="padding-left:38px;" id="ing-search" placeholder="Search ingredients…" autocomplete="off">
+        <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+      <div id="ingredients-list"></div>
+    </section>
+
+    <!-- MEALS -->
+    <section id="section-meals" class="section fade-in p-6">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-xl font-bold text-white">Meals</h1>
+          <p class="text-sm mt-0.5" style="color:var(--muted);">Group ingredients into reusable recipes</p>
+        </div>
+        <button type="button" class="btn-primary flex items-center gap-2" id="btn-add-meal">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Meal
+        </button>
+      </div>
+      <div class="search-wrap mb-4">
+        <input class="inp" style="padding-left:38px;" id="meal-search" placeholder="Search meals…" autocomplete="off">
+        <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+      <div id="meals-list"></div>
+    </section>
+
+    <!-- TARGETS -->
+    <section id="section-targets" class="section fade-in p-6">
+      <div class="mb-6">
+        <h1 class="text-xl font-bold text-white">Daily Target</h1>
+        <p class="text-sm mt-0.5" style="color:var(--muted);">Set your macro goals — changes apply from today, past data preserved</p>
+      </div>
+      <div class="card p-6 max-w-lg">
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <div><label class="block text-xs font-semibold mb-2 macro-cal" style="text-transform:uppercase;letter-spacing:.05em;">🔥 Calories (kcal)</label><input class="inp" id="target-cal" type="number" placeholder="e.g. 2200" min="0"></div>
+          <div><label class="block text-xs font-semibold mb-2 macro-pro" style="text-transform:uppercase;letter-spacing:.05em;">💪 Protein (g)</label><input class="inp" id="target-pro" type="number" placeholder="e.g. 160" min="0"></div>
+          <div><label class="block text-xs font-semibold mb-2 macro-carb" style="text-transform:uppercase;letter-spacing:.05em;">⚡ Carbs (g)</label><input class="inp" id="target-carb" type="number" placeholder="e.g. 250" min="0"></div>
+          <div><label class="block text-xs font-semibold mb-2 macro-fat" style="text-transform:uppercase;letter-spacing:.05em;">🧈 Fats (g)</label><input class="inp" id="target-fat" type="number" placeholder="e.g. 70" min="0"></div>
+        </div>
+        <button type="button" class="btn-primary w-full py-2.5" id="btn-save-target">Save Target</button>
+        <p class="text-xs mt-3 text-center" style="color:var(--muted);" id="target-last-saved"></p>
+      </div>
+      <div class="mt-6 max-w-lg">
+        <h2 class="font-semibold text-sm mb-3" style="color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Target History</h2>
+        <div id="target-history"></div>
+      </div>
+    </section>
+
+  </main>
+</div><!-- /main-wrap -->
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- Ingredient Modal -->
+<div class="modal-overlay" id="modal-ingredient">
+  <div class="modal p-6 fade-in">
+    <div class="flex items-center justify-between mb-5">
+      <h2 class="font-bold text-white text-base" id="modal-ing-title">Add Ingredient</h2>
+      <button type="button" class="btn-ghost px-2 py-1" onclick="closeModal('modal-ingredient')">✕</button>
+    </div>
+    <input type="hidden" id="ing-edit-id">
+    <div class="grid grid-cols-2 gap-3 mb-3">
+      <div class="col-span-2"><label class="block text-xs font-medium mb-1" style="color:var(--muted);">Name *</label><input class="inp" id="ing-name" placeholder="e.g. Smoked Turkey Breast"></div>
+      <div><label class="block text-xs font-medium mb-1" style="color:var(--muted);">Brand</label><input class="inp" id="ing-brand" placeholder="e.g. Deli Fresh"></div>
+      <div><label class="block text-xs font-medium mb-1" style="color:var(--muted);">Serving Size *</label><input class="inp" id="ing-qty" placeholder="e.g. 100g or 1 cup"></div>
+    </div>
+    <p class="text-xs mb-3 font-semibold" style="color:var(--muted);">Macros per serving</p>
+    <div class="grid grid-cols-2 gap-3 mb-5">
+      <div><label class="block text-xs mb-1 macro-cal font-semibold">🔥 Calories</label><input class="inp" id="ing-cal" type="number" placeholder="kcal" min="0"></div>
+      <div><label class="block text-xs mb-1 macro-pro font-semibold">💪 Protein (g)</label><input class="inp" id="ing-pro" type="number" placeholder="grams" min="0"></div>
+      <div><label class="block text-xs mb-1 macro-carb font-semibold">⚡ Carbs (g)</label><input class="inp" id="ing-carb" type="number" placeholder="grams" min="0"></div>
+      <div><label class="block text-xs mb-1 macro-fat font-semibold">🧈 Fats (g)</label><input class="inp" id="ing-fat" type="number" placeholder="grams" min="0"></div>
+    </div>
+    <div class="flex gap-3">
+      <button type="button" class="btn-ghost flex-1" onclick="closeModal('modal-ingredient')">Cancel</button>
+      <button type="button" class="btn-primary flex-1" id="btn-save-ingredient">Save Ingredient</button>
+    </div>
+  </div>
+</div>
+
+<!-- Meal Modal -->
+<div class="modal-overlay" id="modal-meal">
+  <div class="modal p-6 fade-in" style="max-width:540px;">
+    <div class="flex items-center justify-between mb-5">
+      <h2 class="font-bold text-white text-base" id="modal-meal-title">Add Meal</h2>
+      <button type="button" class="btn-ghost px-2 py-1" onclick="closeModal('modal-meal')">✕</button>
+    </div>
+    <input type="hidden" id="meal-edit-id">
+    <div class="mb-4">
+      <label class="block text-xs font-medium mb-1" style="color:var(--muted);">Meal Name *</label>
+      <input class="inp" id="meal-name" placeholder="e.g. Turkey Breast Sandwich">
+    </div>
+    <p class="text-xs font-medium mb-2" style="color:var(--muted);">Ingredients</p>
+    <div class="search-wrap mb-2">
+      <input class="inp" style="padding-left:38px;" id="meal-ing-search" placeholder="Search & add an ingredient…" autocomplete="off">
+      <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </div>
+    <div id="meal-ing-chips" class="flex flex-wrap gap-2 mb-4 min-h-8"></div>
+    <div class="card2 p-3 mb-5">
+      <p class="text-xs font-semibold mb-2" style="color:var(--muted);">Total Macros Preview</p>
+      <div class="grid grid-cols-4 gap-2 text-center" id="meal-macro-vals">
+        <div><p class="text-lg font-bold macro-cal">–</p><p class="text-xs" style="color:var(--muted);">kcal</p></div>
+        <div><p class="text-lg font-bold macro-pro">–</p><p class="text-xs" style="color:var(--muted);">protein</p></div>
+        <div><p class="text-lg font-bold macro-carb">–</p><p class="text-xs" style="color:var(--muted);">carbs</p></div>
+        <div><p class="text-lg font-bold macro-fat">–</p><p class="text-xs" style="color:var(--muted);">fats</p></div>
+      </div>
+    </div>
+    <div class="flex gap-3">
+      <button type="button" class="btn-ghost flex-1" onclick="closeModal('modal-meal')">Cancel</button>
+      <button type="button" class="btn-primary flex-1" id="btn-save-meal">Save Meal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Log Food Modal -->
+<div class="modal-overlay" id="modal-log">
+  <div class="modal p-6 fade-in">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="font-bold text-white text-base">Log Food</h2>
+        <p class="text-xs mt-0.5" style="color:var(--muted);">Logging for: <span id="log-modal-date" class="font-semibold" style="color:var(--emerald);"></span></p>
+      </div>
+      <button type="button" class="btn-ghost px-2 py-1" onclick="closeModal('modal-log')">✕</button>
+    </div>
+    <div class="flex gap-1 p-1 rounded-lg mb-4" style="background:var(--card2);">
+      <button type="button" class="tab-btn active" id="tab-ing-btn">Ingredient</button>
+      <button type="button" class="tab-btn" id="tab-meal-btn">Meal</button>
+    </div>
+
+    <!-- Ingredient tab -->
+    <div id="log-tab-ingredient">
+      <div class="search-wrap mb-3">
+        <input class="inp" style="padding-left:38px;" id="log-ing-search" placeholder="Search ingredients…" autocomplete="off">
+        <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+      <div id="log-ing-selected" class="card2 p-4 mb-3" style="display:none;">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <p class="font-semibold text-sm text-white" id="log-ing-name-label"></p>
+            <p class="text-xs" style="color:var(--muted);" id="log-ing-brand-label"></p>
+          </div>
+          <span class="text-xs" style="color:var(--muted);">per <span id="log-ing-qty-label"></span></span>
+        </div>
+        <div class="grid grid-cols-4 text-center gap-2 mb-3">
+          <div><p class="font-bold macro-cal text-sm" id="lp-cal">–</p><p class="text-xs" style="color:var(--muted);">kcal</p></div>
+          <div><p class="font-bold macro-pro text-sm" id="lp-pro">–</p><p class="text-xs" style="color:var(--muted);">protein</p></div>
+          <div><p class="font-bold macro-carb text-sm" id="lp-carb">–</p><p class="text-xs" style="color:var(--muted);">carbs</p></div>
+          <div><p class="font-bold macro-fat text-sm" id="lp-fat">–</p><p class="text-xs" style="color:var(--muted);">fats</p></div>
+        </div>
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted);">Number of servings</label>
+        <input class="inp" id="log-ing-servings" type="number" value="1" min="0.1" step="0.1">
+      </div>
+    </div>
+
+    <!-- Meal tab -->
+    <div id="log-tab-meal" style="display:none;">
+      <div class="search-wrap mb-3">
+        <input class="inp" style="padding-left:38px;" id="log-meal-search" placeholder="Search meals…" autocomplete="off">
+        <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;" width="15" height="15" fill="none" stroke="var(--muted)" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </div>
+      <div id="log-meal-selected" class="card2 p-4 mb-3" style="display:none;">
+        <p class="font-semibold text-sm text-white mb-2" id="log-meal-name-label"></p>
+        <div class="grid grid-cols-4 text-center gap-2 mb-3">
+          <div><p class="font-bold macro-cal text-sm" id="lpm-cal">–</p><p class="text-xs" style="color:var(--muted);">kcal</p></div>
+          <div><p class="font-bold macro-pro text-sm" id="lpm-pro">–</p><p class="text-xs" style="color:var(--muted);">protein</p></div>
+          <div><p class="font-bold macro-carb text-sm" id="lpm-carb">–</p><p class="text-xs" style="color:var(--muted);">carbs</p></div>
+          <div><p class="font-bold macro-fat text-sm" id="lpm-fat">–</p><p class="text-xs" style="color:var(--muted);">fats</p></div>
+        </div>
+        <label class="text-xs font-medium mb-1 block" style="color:var(--muted);">Number of servings</label>
+        <input class="inp" id="log-meal-servings" type="number" value="1" min="0.1" step="0.1">
+      </div>
+    </div>
+
+    <input type="hidden" id="log-selected-id">
+    <input type="hidden" id="log-selected-type">
+
+    <!-- Category picker -->
+    <div class="mt-4 mb-4">
+      <label class="text-xs font-semibold mb-2 block" style="color:var(--muted); text-transform:uppercase; letter-spacing:.05em;">Meal Category</label>
+      <div class="cat-pills" id="cat-pills">
+        <button type="button" class="cat-pill selected" data-cat="uncategorized">Uncategorized</button>
+        <button type="button" class="cat-pill" data-cat="breakfast">🌅 Breakfast</button>
+        <button type="button" class="cat-pill" data-cat="lunch">☀️ Lunch</button>
+        <button type="button" class="cat-pill" data-cat="dinner">🌙 Dinner</button>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <button type="button" class="btn-ghost flex-1" onclick="closeModal('modal-log')">Cancel</button>
+      <button type="button" class="btn-primary flex-1" id="btn-save-log">Add to Log</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ingredient qty picker (meal builder) -->
+<div class="modal-overlay" id="modal-meal-ing-qty">
+  <div class="modal p-5 fade-in" style="max-width:340px;">
+    <h2 class="font-bold text-white text-sm mb-1">Set Quantity</h2>
+    <p class="text-xs mb-4 macro-pro font-semibold" id="mqty-ing-name"></p>
+    <label class="text-xs font-medium mb-1 block" style="color:var(--muted);">Number of servings</label>
+    <input class="inp mb-1" id="mqty-servings" type="number" value="1" min="0.1" step="0.1">
+    <p class="text-xs mb-5" style="color:var(--muted);" id="mqty-per-label"></p>
+    <div class="flex gap-3">
+      <button type="button" class="btn-ghost flex-1" id="mqty-cancel">Cancel</button>
+      <button type="button" class="btn-primary flex-1" id="mqty-confirm">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" style="display:none;position:fixed;bottom:24px;right:24px;padding:10px 18px;border-radius:10px;font-size:14px;font-weight:600;color:#fff;z-index:999;box-shadow:0 4px 20px rgba(0,0,0,0.4);"></div>
+
+<!-- Shared portal dropdown (fixed position, never clipped by modal overflow) -->
+<div id="dropdown-portal"></div>
+
+<script>
+// ===== SIDEBAR TOGGLE =====
+var sidebarOpen = window.innerWidth > 640;
+// Start collapsed on mobile
+if (window.innerWidth <= 640) {
+  document.getElementById('sidebar').classList.add('collapsed');
+}
+
+function setSidebar(open) {
+  sidebarOpen = open;
+  if (open) {
+    $('#sidebar').removeClass('collapsed');
+    $('#sidebar-spacer').removeClass('collapsed');
+    $('#sidebar-overlay').removeClass('visible');
+  } else {
+    $('#sidebar').addClass('collapsed');
+    $('#sidebar-spacer').addClass('collapsed');
+    $('#sidebar-overlay').removeClass('visible');
+  }
+}
+
+$('#menu-toggle').on('click', function() {
+  var isMobile = window.innerWidth <= 640;
+  if (isMobile) {
+    // On mobile: sidebar overlays — toggle overlay visibility
+    var isOpen = !$('#sidebar').hasClass('collapsed');
+    if (isOpen) {
+      $('#sidebar').addClass('collapsed');
+      $('#sidebar-overlay').removeClass('visible');
+    } else {
+      $('#sidebar').removeClass('collapsed');
+      $('#sidebar-overlay').addClass('visible');
+    }
+  } else {
+    setSidebar(!sidebarOpen);
+  }
+});
+
+// Close sidebar overlay when tapping outside on mobile
+$('#sidebar-overlay').on('click', function() {
+  $('#sidebar').addClass('collapsed');
+  $('#sidebar-overlay').removeClass('visible');
+});
+
+// Close sidebar when a nav item is clicked on mobile
+$(document).on('click', '.nav-item', function() {
+  if (window.innerWidth <= 640) {
+    $('#sidebar').addClass('collapsed');
+    $('#sidebar-overlay').removeClass('visible');
+  }
+});
+
+// ===== PORTAL DROPDOWN =====
+// A single fixed-position dropdown that is never clipped by modal overflow.
+// Usage: openPortalDropdown(inputEl, items, onSelect, onEmpty)
+//   items: [{id, html}]  — html is the inner HTML of each row
+//   onSelect(id) called when user clicks a row
+var portalTarget = null; // which input owns the portal right now
+
+function openPortalDropdown($input, items, onSelect, emptyMsg) {
+  var $p = $('#dropdown-portal');
+  portalTarget = $input[0];
+
+  if (!items.length) {
+    $p.html('<div class="search-item no-result">' + (emptyMsg || 'No results found') + '</div>');
+  } else {
+    var html = '';
+    items.forEach(function(item) {
+      html += '<div class="search-item" data-portal-id="' + item.id + '">' + item.html + '</div>';
+    });
+    $p.html(html);
+  }
+
+  positionPortal($input);
+  $p.addClass('open');
+
+  // Store callback on the element for delegated handler
+  $p.data('onSelect', onSelect);
+}
+
+function closePortalDropdown() {
+  $('#dropdown-portal').removeClass('open').html('');
+  portalTarget = null;
+}
+
+function positionPortal($input) {
+  var rect = $input[0].getBoundingClientRect();
+  $('#dropdown-portal').css({
+    top: rect.bottom + 4,
+    left: rect.left,
+    width: rect.width
+  });
+}
+
+// Delegated click on portal items
+$(document).on('click', '#dropdown-portal .search-item[data-portal-id]', function() {
+  var id = $(this).data('portal-id');
+  var cb = $('#dropdown-portal').data('onSelect');
+  closePortalDropdown();
+  if (cb) cb(id);
+});
+
+// Reposition on scroll/resize
+$(window).on('scroll resize', function() {
+  if (portalTarget) positionPortal($(portalTarget));
+});
+
+// Close on outside click
+$(document).on('click', function(e) {
+  if (!portalTarget) return;
+  if (!$(e.target).is($(portalTarget)) && !$(e.target).closest('#dropdown-portal').length) {
+    closePortalDropdown();
+  }
+});
+
+// ===== STORAGE =====
+const DB = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+};
+const loadIngredients = () => DB.get('mt_ingredients') || [];
+const saveIngredients = v => DB.set('mt_ingredients', v);
+const loadMeals = () => DB.get('mt_meals') || [];
+const saveMeals = v => DB.set('mt_meals', v);
+const loadTargets = () => DB.get('mt_targets') || [];
+const saveTargets = v => DB.set('mt_targets', v);
+const loadDayLog = date => DB.get('mt_log_' + date) || [];
+const saveDayLog = (date, v) => DB.set('mt_log_' + date, v);
+
+// ===== UTILS =====
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function n(v) { return parseFloat(v) || 0; }
+function fmt(v) { const r = Math.round(v * 10) / 10; return r; }
+function todayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+}
+function fmtDateShort(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-GB', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function shiftDate(iso, days) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+function getTargetForDate(date) {
+  const targets = loadTargets();
+  const valid = targets.filter(t => t.date <= date).sort((a, b) => b.date.localeCompare(a.date));
+  return valid[0] || { cal: 0, pro: 0, carb: 0, fat: 0 };
+}
+function calcMealMacros(meal) {
+  const ings = loadIngredients();
+  let cal = 0, pro = 0, carb = 0, fat = 0;
+  (meal.ingredients || []).forEach(mi => {
+    const ing = ings.find(i => i.id === mi.id);
+    if (!ing) return;
+    cal += n(ing.cal) * mi.servings; pro += n(ing.pro) * mi.servings;
+    carb += n(ing.carb) * mi.servings; fat += n(ing.fat) * mi.servings;
+  });
+  return { cal: fmt(cal), pro: fmt(pro), carb: fmt(carb), fat: fmt(fat) };
+}
+
+// ===== ACTIVE DATE =====
+let activeDate = todayISO();
+
+function setActiveDate(iso) {
+  activeDate = iso;
+  $('#date-picker').val(iso);
+  const isToday = iso === todayISO();
+  $('#dash-date-label').text(isToday ? 'Today — ' + fmtDate(iso) : fmtDate(iso));
+  renderDashboard();
+}
+
+// ===== TOAST =====
+function toast(msg, color) {
+  $('#toast').text(msg).css('background', color || 'var(--emerald)').show();
+  setTimeout(() => $('#toast').fadeOut(300), 2400);
+}
+
+// ===== MODALS =====
+function openModal(id) { $('#' + id).addClass('open'); }
+function closeModal(id) { $('#' + id).removeClass('open'); closePortalDropdown(); }
+$('.modal-overlay').on('click', function(e) { if (e.target === this) closeModal(this.id); });
+
+// ===== NAV =====
+$('.nav-item').on('click', function() {
+  const sec = $(this).data('section');
+  $('.nav-item').removeClass('active'); $(this).addClass('active');
+  $('.section').removeClass('active'); $('#section-' + sec).addClass('active fade-in');
+  if (sec === 'dashboard') renderDashboard();
+  if (sec === 'ingredients') renderIngredientsList();
+  if (sec === 'meals') renderMealsList();
+  if (sec === 'targets') renderTargets();
+});
+
+// ===== DATE NAV =====
+$('#sidebar-date').text(fmtDateShort(todayISO()));
+$('#date-picker').val(activeDate);
+$('#dash-date-label').text('Today — ' + fmtDate(activeDate));
+$('#btn-prev-day').on('click', () => setActiveDate(shiftDate(activeDate, -1)));
+$('#btn-next-day').on('click', () => setActiveDate(shiftDate(activeDate, +1)));
+$('#btn-today').on('click', () => setActiveDate(todayISO()));
+$('#date-picker').on('change', function() { if ($(this).val()) setActiveDate($(this).val()); });
+
+// ===== RINGS =====
+function ringHTML(label, color, val, target, unit) {
+  const r = 50, circ = 2 * Math.PI * r;
+  const pct = target > 0 ? Math.min(val / target, 1) : 0;
+  const offset = circ - pct * circ;
+  const over = val > target && target > 0;
+  const strokeColor = over ? '#F87171' : color;
+  const rem = target > 0 ? Math.max(0, target - val) : 0;
+  const subText = target === 0
+    ? '<span style="color:var(--muted);">No target set</span>'
+    : over
+      ? '<span style="color:#F87171;">+' + fmt(val - target) + ' over</span>'
+      : rem > 0
+        ? '<span style="color:var(--muted);">' + fmt(rem) + ' ' + unit + ' left</span>'
+        : '<span style="color:var(--emerald);">✓ Goal met</span>';
+  return '<div class="flex flex-col items-center gap-3">' +
+    '<div class="ring-wrap">' +
+      '<svg width="120" height="120" viewBox="0 0 120 120">' +
+        '<circle class="ring-bg" cx="60" cy="60" r="' + r + '"/>' +
+        '<circle class="ring-fill" cx="60" cy="60" r="' + r + '" stroke="' + strokeColor + '" stroke-dasharray="' + circ + '" stroke-dashoffset="' + offset + '"/>' +
+      '</svg>' +
+      '<div class="ring-label">' +
+        '<span class="font-bold text-white" style="font-size:18px;">' + fmt(val) + '</span>' +
+        '<span class="text-xs" style="color:var(--muted);">/ ' + (target > 0 ? target : '–') + '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="text-center">' +
+      '<p class="text-xs font-bold" style="color:' + color + '; text-transform:uppercase; letter-spacing:.07em;">' + label + '</p>' +
+      '<p class="text-xs mt-0.5">' + subText + '</p>' +
+    '</div>' +
+  '</div>';
+}
+
+// ===== DASHBOARD =====
+function renderDashboard() {
+  const target = getTargetForDate(activeDate);
+  const log = loadDayLog(activeDate);
+  let totCal = 0, totPro = 0, totCarb = 0, totFat = 0;
+  log.forEach(e => {
+    totCal += n(e.cal) * n(e.servings); totPro += n(e.pro) * n(e.servings);
+    totCarb += n(e.carb) * n(e.servings); totFat += n(e.fat) * n(e.servings);
+  });
+  $('#macro-rings').html(
+    ringHTML('Calories', 'var(--emerald)', fmt(totCal), n(target.cal), 'kcal') +
+    ringHTML('Protein', 'var(--sky)', fmt(totPro), n(target.pro), 'g') +
+    ringHTML('Carbs', 'var(--amber)', fmt(totCarb), n(target.carb), 'g') +
+    ringHTML('Fats', 'var(--rose)', fmt(totFat), n(target.fat), 'g')
+  );
+  renderLogList(log);
+}
+
+var CAT_ORDER = ['breakfast', 'lunch', 'dinner', 'uncategorized'];
+var CAT_META = {
+  breakfast:    { label: '🌅 Breakfast',    color: '#F59E0B' },
+  lunch:        { label: '☀️ Lunch',         color: '#38BDF8' },
+  dinner:       { label: '🌙 Dinner',        color: '#A78BFA' },
+  uncategorized:{ label: 'Uncategorized',   color: '#64748B' }
+};
+
+function logItemHTML(e, i) {
+  var badge = e.type === 'meal'
+    ? '<span class="macro-badge" style="background:#1e3a5f;color:var(--sky);">🍽 Meal</span>'
+    : '<span class="macro-badge" style="background:#1a3326;color:var(--emerald);">🥗 Ingredient</span>';
+  return '<div class="log-item py-3" style="border-bottom:1px solid var(--border);">' +
+    '<div class="log-item-meta">' +
+      '<div class="log-item-header">' +
+        '<div class="log-item-badge">' + badge +
+          (e.servings !== 1 ? '<span class="text-xs" style="color:var(--muted); margin-left:4px;">×' + e.servings + '</span>' : '') +
+        '</div>' +
+        '<div class="log-item-name">' +
+          '<span class="font-medium text-sm text-white">' + e.name + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="log-item-macros text-xs">' +
+        '<span class="macro-cal">🔥 <span class="macro-val">' + fmt(n(e.cal) * n(e.servings)) + '</span><span class="macro-unit"> kcal</span></span>' +
+        '<span class="macro-pro">💪 <span class="macro-val">' + fmt(n(e.pro) * n(e.servings)) + '</span><span class="macro-unit">g protein</span></span>' +
+        '<span class="macro-carb">⚡ <span class="macro-val">' + fmt(n(e.carb) * n(e.servings)) + '</span><span class="macro-unit">g carbs</span></span>' +
+        '<span class="macro-fat">🧈 <span class="macro-val">' + fmt(n(e.fat) * n(e.servings)) + '</span><span class="macro-unit">g fat</span></span>' +
+      '</div>' +
+    '</div>' +
+    '<button type="button" class="btn-danger remove-log-btn log-item-trash" data-idx="' + i + '">' +
+      '<span class="btn-label">Remove</span>' +
+      '<span class="btn-icon">✕</span>' +
+    '</button>' +
+  '</div>';
+}
+
+function renderLogList(log) {
+  $('#log-count').text(log.length + ' entr' + (log.length === 1 ? 'y' : 'ies'));
+  if (!log.length) {
+    $('#log-list').html('<div class="text-center py-10" style="color:var(--muted);"><svg class="mx-auto mb-3" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.3" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><p class="text-sm">Nothing logged for this day</p><p class="text-xs mt-1">Hit "Log Food" to add entries</p></div>');
+    return;
+  }
+
+  /* Group entries by category, preserving original index for removal */
+  var groups = {};
+  CAT_ORDER.forEach(function(c) { groups[c] = []; });
+  log.forEach(function(e, i) {
+    var cat = (e.category && groups[e.category]) ? e.category : 'uncategorized';
+    groups[cat].push({ entry: e, idx: i });
+  });
+
+  var html = '';
+  CAT_ORDER.forEach(function(cat) {
+    var items = groups[cat];
+    if (!items.length) return;
+    var meta = CAT_META[cat];
+    /* Section header */
+    html += '<div class="log-category-header">' +
+      '<span class="log-category-label" style="color:' + meta.color + ';">' + meta.label + '</span>' +
+      '<div class="log-category-line"></div>' +
+    '</div>';
+    /* Items in this category wrapped so :last-child works per group */
+    html += '<div class="log-category-group">';
+    items.forEach(function(item) {
+      html += logItemHTML(item.entry, item.idx);
+    });
+    html += '</div>';
+  });
+
+  /* Remove border from very last entry across all categories */
+  $('#log-list').html(html);
+  /* Rebind remove buttons */
+  $('.remove-log-btn').on('click', function() {
+    var idx = parseInt($(this).data('idx'));
+    var log = loadDayLog(activeDate);
+    log.splice(idx, 1);
+    saveDayLog(activeDate, log);
+    renderDashboard();
+    toast('Entry removed', 'var(--rose)');
+  });
+}
+
+// ===== INGREDIENTS =====
+function renderIngredientsList(filter) {
+  var ings = loadIngredients();
+  if (filter) ings = ings.filter(function(i) { return (i.name + ' ' + (i.brand || '')).toLowerCase().includes(filter.toLowerCase()); });
+  if (!ings.length) {
+    $('#ingredients-list').html('<div class="text-center py-16" style="color:var(--muted);"><p class="text-sm">' + (filter ? 'No ingredients match your search' : 'No ingredients yet — add your first one!') + '</p></div>');
+    return;
+  }
+  var html = '';
+  ings.forEach(function(ing) {
+    html += '<div class="card mb-3 p-4 flex items-center gap-4 fade-in">' +
+      '<div class="flex-1 min-w-0">' +
+        '<div class="flex items-center gap-2 mb-1 flex-wrap">' +
+          '<p class="font-semibold text-sm text-white">' + ing.name + '</p>' +
+          (ing.brand ? '<span class="text-xs px-2 py-0.5 rounded" style="background:var(--card2);color:var(--muted);">' + ing.brand + '</span>' : '') +
+        '</div>' +
+        '<p class="text-xs mb-2" style="color:var(--muted);">Per ' + ing.qty + '</p>' +
+        '<div class="flex flex-wrap gap-2">' +
+          '<span class="macro-badge badge-cal">🔥 ' + ing.cal + ' kcal</span>' +
+          '<span class="macro-badge badge-pro">💪 ' + ing.pro + 'g protein</span>' +
+          '<span class="macro-badge badge-carb">⚡ ' + ing.carb + 'g carbs</span>' +
+          '<span class="macro-badge badge-fat">🧈 ' + ing.fat + 'g fat</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="flex gap-2 flex-shrink-0">' +
+        '<button type="button" class="btn-sm edit-ing-btn" data-id="' + ing.id + '">Edit</button>' +
+        '<button type="button" class="btn-danger del-ing-btn" data-id="' + ing.id + '">Delete</button>' +
+      '</div>' +
+    '</div>';
+  });
+  $('#ingredients-list').html(html);
+  $('.edit-ing-btn').on('click', function() { openIngredientModal($(this).data('id')); });
+  $('.del-ing-btn').on('click', function() {
+    if (!confirm('Delete this ingredient?')) return;
+    saveIngredients(loadIngredients().filter(function(i) { return i.id !== $(this).data('id'); }.bind(this)));
+    renderIngredientsList($('#ing-search').val());
+    toast('Ingredient deleted', 'var(--rose)');
+  });
+}
+$('#ing-search').on('input', function() { renderIngredientsList($(this).val()); });
+$('#btn-add-ingredient').on('click', function() { openIngredientModal(); });
+
+function openIngredientModal(editId) {
+  if (editId) {
+    var ing = loadIngredients().find(function(i) { return i.id === editId; });
+    if (!ing) return;
+    $('#modal-ing-title').text('Edit Ingredient'); $('#ing-edit-id').val(editId);
+    $('#ing-name').val(ing.name); $('#ing-brand').val(ing.brand || ''); $('#ing-qty').val(ing.qty);
+    $('#ing-cal').val(ing.cal); $('#ing-pro').val(ing.pro); $('#ing-carb').val(ing.carb); $('#ing-fat').val(ing.fat);
+  } else {
+    $('#modal-ing-title').text('Add Ingredient'); $('#ing-edit-id').val('');
+    $('#ing-name, #ing-brand, #ing-qty, #ing-cal, #ing-pro, #ing-carb, #ing-fat').val('');
+  }
+  openModal('modal-ingredient');
+}
+
+$('#btn-save-ingredient').on('click', function() {
+  var name = $('#ing-name').val().trim(), qty = $('#ing-qty').val().trim();
+  if (!name || !qty) { toast('Name and serving size are required', '#ef4444'); return; }
+  var obj = { name: name, brand: $('#ing-brand').val().trim(), qty: qty, cal: n($('#ing-cal').val()), pro: n($('#ing-pro').val()), carb: n($('#ing-carb').val()), fat: n($('#ing-fat').val()) };
+  var editId = $('#ing-edit-id').val();
+  var ings = loadIngredients();
+  if (editId) ings = ings.map(function(i) { return i.id === editId ? Object.assign({}, i, obj) : i; });
+  else ings.push(Object.assign({ id: uid() }, obj));
+  saveIngredients(ings);
+  closeModal('modal-ingredient');
+  renderIngredientsList($('#ing-search').val());
+  toast(editId ? 'Ingredient updated' : 'Ingredient added');
+});
+
+// ===== MEALS =====
+var mealIngredients = [];
+
+function updateMealMacroPreview() {
+  var ings = loadIngredients();
+  var cal = 0, pro = 0, carb = 0, fat = 0;
+  mealIngredients.forEach(function(mi) {
+    var ing = ings.find(function(i) { return i.id === mi.id; });
+    if (!ing) return;
+    cal += n(ing.cal) * mi.servings; pro += n(ing.pro) * mi.servings;
+    carb += n(ing.carb) * mi.servings; fat += n(ing.fat) * mi.servings;
+  });
+  $('#meal-macro-vals').html(
+    '<div><p class="text-lg font-bold macro-cal">' + fmt(cal) + '</p><p class="text-xs" style="color:var(--muted);">kcal</p></div>' +
+    '<div><p class="text-lg font-bold macro-pro">' + fmt(pro) + '</p><p class="text-xs" style="color:var(--muted);">protein</p></div>' +
+    '<div><p class="text-lg font-bold macro-carb">' + fmt(carb) + '</p><p class="text-xs" style="color:var(--muted);">carbs</p></div>' +
+    '<div><p class="text-lg font-bold macro-fat">' + fmt(fat) + '</p><p class="text-xs" style="color:var(--muted);">fats</p></div>'
+  );
+}
+
+function renderMealChips() {
+  var ings = loadIngredients();
+  var html = '';
+  mealIngredients.forEach(function(mi, idx) {
+    var ing = ings.find(function(i) { return i.id === mi.id; });
+    if (!ing) return;
+    html += '<div class="ing-chip"><span>' + ing.name + '</span><span class="text-xs" style="color:var(--muted);">×' + mi.servings + '</span><button type="button" style="background:none;border:none;cursor:pointer;color:var(--rose);padding:0 2px;" class="chip-remove" data-idx="' + idx + '">✕</button></div>';
+  });
+  $('#meal-ing-chips').html(html);
+  $('.chip-remove').on('click', function() {
+    mealIngredients.splice(parseInt($(this).data('idx')), 1);
+    renderMealChips(); updateMealMacroPreview();
+  });
+  updateMealMacroPreview();
+}
+
+// Meal ingredient search — portal dropdown
+$('#meal-ing-search').on('input', function() {
+  var q = $(this).val().trim();
+  if (!q) { closePortalDropdown(); return; }
+  var ings = loadIngredients().filter(function(i) { return (i.name + ' ' + (i.brand || '')).toLowerCase().includes(q.toLowerCase()); });
+  var items = ings.map(function(i) {
+    return { id: i.id, html: '<span class="font-medium">' + i.name + '</span>' + (i.brand ? ' <span style="color:var(--muted);">(' + i.brand + ')</span>' : '') + ' <span style="color:var(--muted);">· per ' + i.qty + '</span>' };
+  });
+  openPortalDropdown($(this), items, function(id) {
+    var ing = loadIngredients().find(function(i) { return i.id === id; });
+    if (!ing) return;
+    $('#meal-ing-search').val('');
+    pendingMealIngId = id;
+    $('#mqty-ing-name').text(ing.name);
+    $('#mqty-per-label').text('1 serving = ' + ing.qty + '  →  🔥' + ing.cal + ' kcal  💪' + ing.pro + 'g  ⚡' + ing.carb + 'g  🧈' + ing.fat + 'g');
+    $('#mqty-servings').val(1);
+    openModal('modal-meal-ing-qty');
+  }, 'No ingredients found');
+});
+
+var pendingMealIngId = null;
+$('#mqty-confirm').on('click', function() {
+  var servings = parseFloat($('#mqty-servings').val()) || 1;
+  var existing = mealIngredients.find(function(m) { return m.id === pendingMealIngId; });
+  if (existing) existing.servings = servings; else mealIngredients.push({ id: pendingMealIngId, servings: servings });
+  closeModal('modal-meal-ing-qty'); renderMealChips(); pendingMealIngId = null;
+});
+$('#mqty-cancel').on('click', function() { closeModal('modal-meal-ing-qty'); pendingMealIngId = null; });
+
+$('#btn-add-meal').on('click', function() { openMealModal(); });
+function openMealModal(editId) {
+  mealIngredients = [];
+  if (editId) {
+    var meal = loadMeals().find(function(m) { return m.id === editId; });
+    if (!meal) return;
+    $('#modal-meal-title').text('Edit Meal'); $('#meal-edit-id').val(editId); $('#meal-name').val(meal.name);
+    mealIngredients = JSON.parse(JSON.stringify(meal.ingredients || []));
+  } else {
+    $('#modal-meal-title').text('Add Meal'); $('#meal-edit-id').val(''); $('#meal-name').val('');
+  }
+  $('#meal-ing-search').val(''); $('#meal-ing-dropdown').removeClass('open').html('');
+  renderMealChips(); openModal('modal-meal');
+}
+
+$('#btn-save-meal').on('click', function() {
+  var name = $('#meal-name').val().trim();
+  if (!name) { toast('Meal name is required', '#ef4444'); return; }
+  if (!mealIngredients.length) { toast('Add at least one ingredient', '#ef4444'); return; }
+  var editId = $('#meal-edit-id').val();
+  var meals = loadMeals();
+  if (editId) meals = meals.map(function(m) { return m.id === editId ? Object.assign({}, m, { name: name, ingredients: mealIngredients }) : m; });
+  else meals.push({ id: uid(), name: name, ingredients: mealIngredients });
+  saveMeals(meals); closeModal('modal-meal'); renderMealsList($('#meal-search').val());
+  toast(editId ? 'Meal updated' : 'Meal saved');
+});
+
+function renderMealsList(filter) {
+  var meals = loadMeals();
+  if (filter) meals = meals.filter(function(m) { return m.name.toLowerCase().includes(filter.toLowerCase()); });
+  if (!meals.length) {
+    $('#meals-list').html('<div class="text-center py-16" style="color:var(--muted);"><p class="text-sm">' + (filter ? 'No meals match your search' : 'No meals yet — build your first recipe!') + '</p></div>');
+    return;
+  }
+  var ings = loadIngredients();
+  var html = '';
+  meals.forEach(function(meal) {
+    var macros = calcMealMacros(meal);
+    var chips = '';
+    (meal.ingredients || []).forEach(function(mi) {
+      var ing = ings.find(function(i) { return i.id === mi.id; });
+      if (ing) chips += '<span class="text-xs px-2 py-0.5 rounded" style="background:var(--card2);color:var(--muted);">' + ing.name + ' ×' + mi.servings + '</span>';
+    });
+    html += '<div class="card mb-3 p-4 fade-in"><div class="flex items-start gap-4">' +
+      '<div class="flex-1 min-w-0"><p class="font-semibold text-white mb-2">' + meal.name + '</p>' +
+      '<div class="flex flex-wrap gap-1.5 mb-3">' + chips + '</div>' +
+      '<div class="flex flex-wrap gap-2">' +
+        '<span class="macro-badge badge-cal">🔥 ' + macros.cal + ' kcal</span>' +
+        '<span class="macro-badge badge-pro">💪 ' + macros.pro + 'g protein</span>' +
+        '<span class="macro-badge badge-carb">⚡ ' + macros.carb + 'g carbs</span>' +
+        '<span class="macro-badge badge-fat">🧈 ' + macros.fat + 'g fat</span>' +
+      '</div></div>' +
+      '<div class="flex gap-2 flex-shrink-0">' +
+        '<button type="button" class="btn-sm edit-meal-btn" data-id="' + meal.id + '">Edit</button>' +
+        '<button type="button" class="btn-danger del-meal-btn" data-id="' + meal.id + '">Delete</button>' +
+      '</div></div></div>';
+  });
+  $('#meals-list').html(html);
+  $('.edit-meal-btn').on('click', function() { openMealModal($(this).data('id')); });
+  $('.del-meal-btn').on('click', function() {
+    var id = $(this).data('id');
+    if (!confirm('Delete this meal?')) return;
+    saveMeals(loadMeals().filter(function(m) { return m.id !== id; }));
+    renderMealsList($('#meal-search').val()); toast('Meal deleted', 'var(--rose)');
+  });
+}
+$('#meal-search').on('input', function() { renderMealsList($(this).val()); });
+
+// ===== TARGETS =====
+function renderTargets() {
+  var cur = getTargetForDate(todayISO());
+  $('#target-cal').val(cur.cal || ''); $('#target-pro').val(cur.pro || '');
+  $('#target-carb').val(cur.carb || ''); $('#target-fat').val(cur.fat || '');
+  $('#target-last-saved').text(cur.date ? 'Active since ' + fmtDate(cur.date) : 'No target set yet');
+  var sorted = loadTargets().slice().sort(function(a, b) { return b.date.localeCompare(a.date); });
+  if (!sorted.length) { $('#target-history').html('<p class="text-sm" style="color:var(--muted);">No target history yet</p>'); return; }
+  var html = '';
+  sorted.forEach(function(t) {
+    html += '<div class="card2 p-3 mb-2 flex items-center gap-4">' +
+      '<div class="flex-1"><p class="text-xs font-medium text-white mb-1">' + fmtDate(t.date) + '</p>' +
+      '<div class="flex flex-wrap gap-2">' +
+        '<span class="macro-badge badge-cal">🔥 ' + t.cal + ' kcal</span>' +
+        '<span class="macro-badge badge-pro">💪 ' + t.pro + 'g</span>' +
+        '<span class="macro-badge badge-carb">⚡ ' + t.carb + 'g</span>' +
+        '<span class="macro-badge badge-fat">🧈 ' + t.fat + 'g</span>' +
+      '</div></div>' +
+      (t.date === todayISO() ? '<span class="text-xs macro-cal font-bold">Active</span>' : '') +
+    '</div>';
+  });
+  $('#target-history').html(html);
+}
+$('#btn-save-target').on('click', function() {
+  var cal = n($('#target-cal').val()), pro = n($('#target-pro').val()), carb = n($('#target-carb').val()), fat = n($('#target-fat').val());
+  if (!cal && !pro && !carb && !fat) { toast('Set at least one macro target', '#ef4444'); return; }
+  var targets = loadTargets(); var d = todayISO();
+  var idx = targets.findIndex(function(t) { return t.date === d; });
+  if (idx >= 0) targets[idx] = { date: d, cal: cal, pro: pro, carb: carb, fat: fat };
+  else targets.push({ date: d, cal: cal, pro: pro, carb: carb, fat: fat });
+  saveTargets(targets); renderTargets(); renderDashboard(); toast('Target saved');
+});
+
+// ===== LOG FOOD =====
+/* Category pill selection */
+$(document).on('click', '.cat-pill', function() {
+  $('#cat-pills .cat-pill').removeClass('selected');
+  $(this).addClass('selected');
+});
+
+$('#btn-add-log').on('click', function() {
+  $('#log-ing-search, #log-meal-search').val('');
+  $('#log-ing-dropdown, #log-meal-dropdown').removeClass('open').html('');
+  $('#log-ing-selected, #log-meal-selected').hide();
+  $('#log-ing-servings, #log-meal-servings').val(1);
+  $('#log-selected-id, #log-selected-type').val('');
+  $('#tab-ing-btn').addClass('active'); $('#tab-meal-btn').removeClass('active');
+  $('#log-tab-ingredient').show(); $('#log-tab-meal').hide();
+  /* Reset category to Uncategorized */
+  $('#cat-pills .cat-pill').removeClass('selected');
+  $('#cat-pills .cat-pill[data-cat="uncategorized"]').addClass('selected');
+  var isToday = activeDate === todayISO();
+  $('#log-modal-date').text(isToday ? 'Today (' + fmtDateShort(activeDate) + ')' : fmtDateShort(activeDate));
+  openModal('modal-log');
+});
+
+$('#tab-ing-btn').on('click', function() {
+  $(this).addClass('active'); $('#tab-meal-btn').removeClass('active');
+  $('#log-tab-ingredient').show(); $('#log-tab-meal').hide();
+  $('#log-selected-id, #log-selected-type').val('');
+});
+$('#tab-meal-btn').on('click', function() {
+  $(this).addClass('active'); $('#tab-ing-btn').removeClass('active');
+  $('#log-tab-meal').show(); $('#log-tab-ingredient').hide();
+  $('#log-selected-id, #log-selected-type').val('');
+});
+
+// Log ingredient search — portal dropdown
+$('#log-ing-search').on('input', function() {
+  var q = $(this).val().trim();
+  if (!q) { closePortalDropdown(); return; }
+  var ings = loadIngredients().filter(function(i) { return (i.name + ' ' + (i.brand || '')).toLowerCase().includes(q.toLowerCase()); });
+  var items = ings.map(function(i) {
+    return { id: i.id, html: '<span class="font-medium">' + i.name + '</span>' + (i.brand ? ' <span style="color:var(--muted);">(' + i.brand + ')</span>' : '') + ' <span style="color:var(--muted);">· ' + i.qty + '</span>' };
+  });
+  openPortalDropdown($(this), items, function(id) {
+    var ing = loadIngredients().find(function(i) { return i.id === id; });
+    if (!ing) return;
+    $('#log-ing-search').val(ing.name + (ing.brand ? ' – ' + ing.brand : ''));
+    $('#log-ing-name-label').text(ing.name); $('#log-ing-brand-label').text(ing.brand || ''); $('#log-ing-qty-label').text(ing.qty);
+    $('#lp-cal').text(ing.cal); $('#lp-pro').text(ing.pro + 'g'); $('#lp-carb').text(ing.carb + 'g'); $('#lp-fat').text(ing.fat + 'g');
+    $('#log-ing-selected').show(); $('#log-selected-id').val(id); $('#log-selected-type').val('ingredient');
+  }, 'No ingredients found');
+});
+
+// Log meal search — portal dropdown
+$('#log-meal-search').on('input', function() {
+  var q = $(this).val().trim();
+  if (!q) { closePortalDropdown(); return; }
+  var meals = loadMeals().filter(function(m) { return m.name.toLowerCase().includes(q.toLowerCase()); });
+  var items = meals.map(function(m) {
+    var mac = calcMealMacros(m);
+    return { id: m.id, html: '<span class="font-medium">' + m.name + '</span> <span style="color:var(--muted);">· 🔥' + mac.cal + ' kcal  💪' + mac.pro + 'g  ⚡' + mac.carb + 'g  🧈' + mac.fat + 'g</span>' };
+  });
+  openPortalDropdown($(this), items, function(id) {
+    var meal = loadMeals().find(function(m) { return m.id === id; });
+    if (!meal) return;
+    var mac = calcMealMacros(meal);
+    $('#log-meal-search').val(meal.name);
+    $('#log-meal-name-label').text(meal.name);
+    $('#lpm-cal').text(mac.cal); $('#lpm-pro').text(mac.pro + 'g'); $('#lpm-carb').text(mac.carb + 'g'); $('#lpm-fat').text(mac.fat + 'g');
+    $('#log-meal-selected').show(); $('#log-selected-id').val(id); $('#log-selected-type').val('meal');
+  }, 'No meals found — add meals in the Meals section first');
+});
+
+// Save log
+$('#btn-save-log').on('click', function() {
+  var id = $('#log-selected-id').val(); var type = $('#log-selected-type').val();
+  if (!id || !type) { toast('Select an ingredient or meal first', '#ef4444'); return; }
+  var entry = { id: id, type: type };
+  if (type === 'ingredient') {
+    var ing = loadIngredients().find(function(i) { return i.id === id; });
+    if (!ing) { toast('Ingredient not found', '#ef4444'); return; }
+    entry.name = ing.name + (ing.brand ? ' – ' + ing.brand : '');
+    entry.cal = n(ing.cal); entry.pro = n(ing.pro); entry.carb = n(ing.carb); entry.fat = n(ing.fat);
+    entry.servings = parseFloat($('#log-ing-servings').val()) || 1;
+  } else {
+    var meal = loadMeals().find(function(m) { return m.id === id; });
+    if (!meal) { toast('Meal not found', '#ef4444'); return; }
+    var mac = calcMealMacros(meal);
+    entry.name = meal.name; entry.cal = mac.cal; entry.pro = mac.pro; entry.carb = mac.carb; entry.fat = mac.fat;
+    entry.servings = parseFloat($('#log-meal-servings').val()) || 1;
+  }
+  entry.category = $('#cat-pills .cat-pill.selected').data('cat') || 'uncategorized';
+  var log = loadDayLog(activeDate);
+  entry.loggedAt = new Date().toISOString();
+  log.push(entry); saveDayLog(activeDate, log);
+  closeModal('modal-log'); renderDashboard(); toast('Added to log 🎉');
+});
+
+// Outside-click to close portal is handled in the portal system above
+
+// ===== INIT =====
+renderDashboard();
+</script>
+</body>
+</html>
